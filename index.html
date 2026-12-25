@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>板豆腐快閃</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#10282b">
+<meta name="description" content="用鏡頭玩的切豆腐遊戲，坐著就能玩。">
+<meta name="apple-mobile-web-app-title" content="板豆腐快閃">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f7470'/%3E%3Crect x='7' y='6' width='18' height='21' rx='2' fill='%23fffdf3' stroke='%2310282b' stroke-width='2'/%3E%3Ccircle cx='13' cy='16' r='1.7'/%3E%3Ccircle cx='19' cy='16' r='1.7'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="gate">
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<section id="gate" class="screen">
+  <form class="card" id="door">
+    <h2>板豆腐快閃</h2>
+    <label for="word">輸入密碼</label>
+    <input id="word" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+    <p id="wrong" role="alert"></p>
+    <button class="main" type="submit">進去玩</button>
+    <p class="small">這台裝置只要輸入一次。</p>
+  </form>
+</section>
+
+<main id="title" class="screen">
+  <h1>板豆腐快閃</h1>
+  <p class="lead">坐著就能玩。鏡頭看你的動作，動得夠快才閃得掉、砍得中。</p>
+  <form id="setup">
+    <fieldset class="modes">
+      <legend>選一邊</legend>
+      <label><input type="radio" name="mode" value="tofu" checked><span><b>當豆腐</b>左右移動頭，閃過主廚的刀</span></label>
+      <label><input type="radio" name="mode" value="chef"><span><b>當廚師</b>用手揮刀，把豆腐切光</span></label>
+    </fieldset>
+    <fieldset class="heat">
+      <legend>火候</legend>
+      <label><input type="radio" name="heat" value="low"><span>小火</span></label>
+      <label><input type="radio" name="heat" value="mid" checked><span>中火</span></label>
+      <label><input type="radio" name="heat" value="high"><span>大火</span></label>
+    </fieldset>
+    <fieldset class="heat knives">
+      <legend>幾把刀</legend>
+      <label><input type="radio" name="knives" value="1" checked><span>單刀</span></label>
+      <label><input type="radio" name="knives" value="2"><span>雙刀，兩手各一把</span></label>
+    </fieldset>
+    <p id="record" class="small"></p>
+    <button class="main" type="submit">開鏡頭開始</button>
+    <div class="row"><button type="button" id="nocam">不開鏡頭，用鍵盤滑鼠玩</button><button type="button" class="open-settings">設定</button></div>
+    <p class="small">鏡頭畫面只在這個瀏覽器裡運算，不上傳、不存檔。</p>
+    <p class="small" id="offline" role="status"></p>
+  </form>
+</main>
+
+<section id="hud" aria-live="off">
+  <div id="score"><strong id="left">100%</strong><span id="leftlabel">豆腐剩餘</span></div>
+  <div id="road"><b id="stagename">單刀</b><div class="bar"><i id="roadfill"></i></div><span id="distance"></span></div>
+  <div id="tools"><button id="recenter" type="button">重新置中</button><button id="pause" type="button">暫停</button></div>
+</section>
+
+<aside id="cam">
+  <div id="lens"><video id="video" muted playsinline></video><i id="dot"></i><i id="dot2"></i></div>
+  <div id="meter"><span id="speedlabel">頭速</span><b id="speed">0</b><small>公分／秒</small>
+    <div class="bar"><i id="speedfill"></i><em id="mark"></em></div><small id="marklabel"></small></div>
+</aside>
+
+<section id="guide" class="screen" role="status">
+  <div class="card"><h2 id="guidetitle"></h2><p id="guidetext"></p>
+    <div class="bar" id="guidebar"><i id="guidefill"></i></div>
+    <ul id="checks"></ul>
+    <div class="row"><button type="button" id="skip">直接開始</button><button type="button" id="back">回開始畫面</button></div></div>
+</section>
+
+<div id="count" aria-live="assertive"></div>
+<div id="hint" role="status"></div>
+
+<section id="paused" class="screen">
+  <div class="card"><h2 id="pausetitle">暫停中</h2><p id="pausetext"></p>
+    <button class="main" type="button" id="resume">繼續</button>
+    <div class="row"><button type="button" class="open-settings">設定</button><button type="button" id="quit">回開始畫面</button></div></div>
+</section>
+
+<section id="result" class="screen">
+  <div class="card"><h2 id="resulttitle"></h2><p class="big" id="resultbig"></p><p id="resulttext"></p>
+    <dl id="stats"></dl>
+    <button class="main" type="button" id="again">再來一次</button>
+    <div class="row"><button type="button" id="home">回開始畫面</button></div></div>
+</section>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>設定</h2>
+    <label for="sens">左右靈敏度 <output id="sensout"></output></label><input id="sens" type="range" min="0.5" max="2" step="0.1">
+    <p class="small">調高後，動一點點就能走到砧板邊。</p>
+    <label for="dash">衝刺門檻（頭） <output id="dashout"></output></label><input id="dash" type="range" min="25" max="110" step="5">
+    <p class="small">一直誤觸就調高，怎麼動都不衝刺就調低。</p>
+    <label for="chop">出刀門檻（手） <output id="chopout"></output></label><input id="chop" type="range" min="50" max="220" step="10">
+    <label for="music">配樂音量 <output id="musicout"></output></label><input id="music" type="range" min="0" max="100" step="5">
+    <label for="fx">音效音量 <output id="fxout"></output></label><input id="fx" type="range" min="0" max="100" step="5">
+    <p class="small" id="mutekey">遊戲中按 M 可以直接靜音。</p>
+    <button class="main" value="ok">完成</button>
+  </form>
+</dialog>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
